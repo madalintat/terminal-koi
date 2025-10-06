@@ -306,7 +306,9 @@ class Building:
 class KoiPond:
     """Main visualization with emergent life"""
 
-    def __init__(self, stdscr, num_koi: int = 6, num_lilypads: int = 8):
+    def __init__(self, stdscr, num_koi: int = 6, num_lilypads: int = 8, num_dragonflies: int = 2,
+                 speed: float = 1.0, fps: int = 30, no_petals: bool = False,
+                 no_birds: bool = False, no_clouds: bool = False):
         self.stdscr = stdscr
         self.running = True
         self.koi_list: List[Koi] = []
@@ -320,6 +322,12 @@ class KoiPond:
         self.food_spots: List[FoodSpot] = []
         self.num_koi = num_koi
         self.num_lilypads = num_lilypads
+        self.num_dragonflies = num_dragonflies
+        self.speed_multiplier = speed
+        self.fps = fps
+        self.no_petals = no_petals
+        self.no_birds = no_birds
+        self.no_clouds = no_clouds
         self.time_of_day = 0.0
 
         curses.curs_set(0)
@@ -389,8 +397,8 @@ class KoiPond:
                 sway_speed=random.uniform(0.3, 1.0)
             ))
 
-        # Dragonflies - just 2
-        for _ in range(2):
+        # Dragonflies
+        for _ in range(self.num_dragonflies):
             self.dragonflies.append(Dragonfly(
                 x=random.uniform(20, width - 20),
                 y=random.uniform(water_start_y + 10, height - 10),
@@ -606,7 +614,7 @@ class KoiPond:
 
         while self.running:
             current_time = time.time()
-            delta_time = min(current_time - last_time, 0.1)
+            delta_time = min(current_time - last_time, 0.1) * self.speed_multiplier
             last_time = current_time
             self.time_of_day += delta_time * 0.05
 
@@ -630,10 +638,13 @@ class KoiPond:
 
             # RENDER LAYERS
             self.draw_sky_and_mountains(width, height)
-            self.draw_clouds(width, height, delta_time)
+            if not self.no_clouds:
+                self.draw_clouds(width, height, delta_time)
             self.draw_cityscape(width, height, self.time_of_day)
-            self.draw_petals(width, height, water_start_y, delta_time)
-            self.draw_birds(width, height, water_start_y, delta_time)
+            if not self.no_petals:
+                self.draw_petals(width, height, water_start_y, delta_time)
+            if not self.no_birds:
+                self.draw_birds(width, height, water_start_y, delta_time)
             self.draw_water_effects(width, height, water_start_y, self.time_of_day)
 
             # Lily pads
@@ -747,17 +758,52 @@ class KoiPond:
             except:
                 pass
 
-            time.sleep(1/30)
+            time.sleep(1/self.fps)
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Terminal Koi Pond - Lofi visualization with emergent life')
-    parser.add_argument('-k', '--koi', type=int, default=6, help='Number of koi (default: 6)')
-    parser.add_argument('-l', '--lilypads', type=int, default=8, help='Number of lily pads (default: 8)')
+    parser = argparse.ArgumentParser(
+        description='Terminal Koi Pond - A relaxing lofi terminal visualization with emergent AI',
+        epilog='Press Q or ESC to quit. Enjoy the zen!'
+    )
+    parser.add_argument('-k', '--koi', type=int, default=6,
+                        help='Number of koi fish (default: 6)')
+    parser.add_argument('-l', '--lilypads', type=int, default=8,
+                        help='Number of lily pads (default: 8)')
+    parser.add_argument('-d', '--dragonflies', type=int, default=2,
+                        help='Number of dragonflies (default: 2)')
+    parser.add_argument('-s', '--speed', type=float, default=1.0,
+                        help='Animation speed multiplier (default: 1.0, try 0.5 for slower, 2.0 for faster)')
+    parser.add_argument('-f', '--fps', type=int, default=30,
+                        help='Frames per second (default: 30)')
+    parser.add_argument('--no-petals', action='store_true',
+                        help='Disable falling sakura petals')
+    parser.add_argument('--no-birds', action='store_true',
+                        help='Disable flying birds')
+    parser.add_argument('--no-clouds', action='store_true',
+                        help='Disable drifting clouds')
+    parser.add_argument('--minimal', action='store_true',
+                        help='Minimal mode: disable petals, birds, and clouds')
     args = parser.parse_args()
 
+    # Handle minimal mode
+    if args.minimal:
+        args.no_petals = True
+        args.no_birds = True
+        args.no_clouds = True
+
     try:
-        curses.wrapper(lambda stdscr: KoiPond(stdscr, args.koi, args.lilypads).run())
+        curses.wrapper(lambda stdscr: KoiPond(
+            stdscr,
+            num_koi=args.koi,
+            num_lilypads=args.lilypads,
+            num_dragonflies=args.dragonflies,
+            speed=args.speed,
+            fps=args.fps,
+            no_petals=args.no_petals,
+            no_birds=args.no_birds,
+            no_clouds=args.no_clouds
+        ).run())
     except KeyboardInterrupt:
         pass
     except Exception as e:
